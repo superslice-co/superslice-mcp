@@ -6,7 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { apiOperation, searchPages } from './lib.js';
 
-const VERSION = '0.1.0';
+const VERSION = '0.1.1';
 const API = (process.env.SUPERSLICE_API_URL ?? 'https://api.superslice.co').replace(/\/$/, '');
 const DOCS = 'https://docs.superslice.co';
 // An unset variable can arrive as an empty string or as the literal "${SUPERSLICE_API_KEY}" from a client's config.
