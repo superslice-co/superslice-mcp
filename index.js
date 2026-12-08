@@ -6,7 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { apiOperation, searchPages } from './lib.js';
 
-const VERSION = '0.1.3';
+const VERSION = '0.1.4';
 const API = (process.env.SUPERSLICE_API_URL ?? 'https://api.superslice.co').replace(/\/$/, '');
 const DOCS = 'https://docs.superslice.co';
 // An unset variable can arrive as an empty string or as the literal "${SUPERSLICE_API_KEY}" from a client's config.
@@ -229,6 +229,8 @@ register('slice_model', {
     filament: presetRef,
     plate_type: z.string().optional().describe('Required when the printer has plate types'),
     engine_release: z.string().optional().describe('Defaults to the newest release the organisation allows'),
+    scale: z.number().min(10).max(1000).optional().describe("The model's size in percent; 100 is as uploaded. Not on creality-print"),
+    orient: z.boolean().optional().describe('Let the slicer turn the model to need the fewest supports. bambu-studio and elegoo-slicer only'),
     supports: z.object({ enabled: z.boolean().optional(), type: z.string().optional(), build_plate_only: z.boolean().optional() }).optional(),
     overrides: z.record(z.string(), z.string()).optional().describe('Engine setting keys and values, as strings'),
     model_settings: z.enum(['preset', 'model', 'both']).optional().describe('3MF only: whose process settings count'),
