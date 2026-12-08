@@ -21,16 +21,21 @@ It runs on your machine, so `slice_model` can send a local `.stl` or `.3mf` file
 
 ## Tools
 
-| Tool | What it does | Key needed |
-|---|---|---|
-| `search_docs` | Search the guides, SDK pages and API reference | No |
-| `read_doc` | Read one docs page as Markdown. API reference pages include the endpoint's OpenAPI description | No |
-| `list_slicers` | The slicer releases you can use, and the default for each | Optional |
-| `list_presets` | Printer, process, filament and plate type names for a release | No |
-| `slice_model` | Slice a local file, a URL or an uploaded model, and wait for the result | Yes |
-| `get_slice` | Read a slice by id | Yes |
+It covers the whole API. Every tool except the docs and catalogue tools needs `SUPERSLICE_API_KEY`.
 
-`slice_model` runs a real slice that counts toward your plan. Slicing the same file with the same settings again is a free cache hit.
+| Area | Tools |
+|---|---|
+| Docs | `search_docs`, `read_doc` (API reference pages include the endpoint's OpenAPI description) |
+| Catalogue | `list_slicers`, `list_catalogue` (printer, process, filament and plate type names) |
+| Slicer versions | `set_slicer_versions` |
+| Slices | `slice_model` (a local file, a URL or an uploaded model), `get_slice`, `list_slices` |
+| Models | `get_model`, `delete_model` |
+| Partner presets | `upload_presets`, `list_partner_presets`, `get_partner_preset`, `rename_partner_preset`, `delete_partner_preset` |
+| Pricing rules | `get_pricing`, `set_pricing`, `delete_pricing` |
+
+Ask "use this preset" and your agent uploads the exported file with `upload_presets`, waits for the check, and slices with its `preset_id`.
+
+Tools that change your organisation are marked as such, so your client asks before it runs them. `slice_model` runs a real slice that counts toward your plan; slicing the same file with the same settings again is a free cache hit.
 
 ## Install
 
@@ -86,6 +91,10 @@ Never commit the key. Each example above reads it from your environment.
 
 > How do I verify a Superslice callback in Python?
 
+> Use my filament preset in ./presets/my-pla.bbsflmt and slice the bracket again.
+
+> Charge 0.05 per gram and 2 per hour, with a 5 dollar minimum.
+
 ## Develop
 
 ```bash
@@ -93,6 +102,6 @@ npm install
 npm test
 ```
 
-The tests call the live docs and the public catalogue, so they need a network connection but no key.
+The tests call the live docs and the public catalogue, so they need a network connection but no key. Set `SUPERSLICE_API_URL` to point the server at another API, such as a local one.
 
 MIT licence.

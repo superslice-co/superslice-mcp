@@ -35,7 +35,8 @@ test('the server answers docs and catalogue calls over stdio', async () => {
   await client.connect(new StdioClientTransport({ command: process.execPath, args: ['index.js'], env }));
   try {
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
-    assert.deepEqual(names, ['get_slice', 'list_presets', 'list_slicers', 'read_doc', 'search_docs', 'slice_model']);
+    assert.equal(names.length, 18);
+    assert.ok(names.includes('upload_presets') && names.includes('set_pricing'));
     const text = async (name, args) => (await client.callTool({ name, arguments: args })).content[0].text;
 
     assert.match(await text('search_docs', { query: 'verify callback signature' }), /docs\.superslice\.co\/callbacks/);
@@ -44,9 +45,9 @@ test('the server answers docs and catalogue calls over stdio', async () => {
 
     const engines = await (await fetch('https://api.superslice.co/v1/engines')).json();
     const release = engines.data.find((e) => e.slicer === 'bambu-studio' && e.status === 'active').id;
-    const printers = JSON.parse(await text('list_presets', { release, kind: 'printers' }));
+    const printers = JSON.parse(await text('list_catalogue', { release, kind: 'printers' }));
     assert.ok(printers.data.some((p) => p.name === 'Bambu Lab A1 0.4 nozzle'));
-    const filaments = await text('list_presets', { release, kind: 'filaments', printer: 'Bambu Lab A1 0.4 nozzle' });
+    const filaments = await text('list_catalogue', { release, kind: 'filaments', printer: 'Bambu Lab A1 0.4 nozzle' });
     assert.match(filaments, /Bambu PLA Basic @BBL A1/);
 
     const wrongKey = await client.callTool({ name: 'get_slice', arguments: { id: 'job_x' } });
