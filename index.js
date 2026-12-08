@@ -6,7 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { apiOperation, searchPages } from './lib.js';
 
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const API = (process.env.SUPERSLICE_API_URL ?? 'https://api.superslice.co').replace(/\/$/, '');
 const DOCS = 'https://docs.superslice.co';
 // An unset variable can arrive as an empty string or as the literal "${SUPERSLICE_API_KEY}" from a client's config.
@@ -115,14 +115,14 @@ register('read_doc', {
 
 register('list_slicers', {
   title: 'List slicers and releases',
-  description: 'The slicer releases you can slice on. With an API key: the organisation\'s setting for each slicer, the releases it allows and the default (GET /v1/slicers). Without one: every release (GET /v1/engines).',
+  description: 'The engine releases you can slice on. With an API key: the organisation\'s setting for each slicer, the releases it allows and the default (GET /v1/slicers). Without one: every release (GET /v1/engines).',
   inputSchema: {},
   annotations: READ,
 }, () => (KEY ? api('/v1/slicers') : api('/v1/engines', {}, { auth: false })));
 
 register('set_slicer_versions', {
   title: 'Change which versions a slicer runs',
-  description: 'Turn a slicer off, follow its latest release, or allow only chosen app versions (PUT /v1/slicers/{slicer}). Changes the organisation\'s live setting. read_doc "/api/put-slicers-slicer" shows the full shape.',
+  description: 'Turn a slicer off, follow its latest release, or allow only chosen slicer versions (PUT /v1/slicers/{slicer}). Changes the organisation\'s live setting. read_doc "/api/put-slicers-slicer" shows the full shape.',
   inputSchema: {
     slicer: z.enum(SLICERS),
     mode: z.enum(['off', 'latest', 'pick']),
@@ -136,7 +136,7 @@ register('set_slicer_versions', {
 
 register('list_catalogue', {
   title: 'List catalogue names',
-  description: 'Exact printer, process, filament or plate type names that one slicer release ships with. List printers first; the others need a printer. Use the names exactly as returned.',
+  description: 'Exact printer, process, filament or plate type names that one engine release ships with. List printers first; the others need a printer. Use the names exactly as returned.',
   inputSchema: {
     release: z.string().describe('Release id, such as "bambu-studio@02.09.01.70+02.09.00.74", from list_slicers'),
     kind: z.enum(['printers', 'processes', 'filaments', 'plate_types']),
@@ -153,7 +153,7 @@ register('list_catalogue', {
 
 register('upload_presets', {
   title: 'Upload partner presets',
-  description: 'Upload printer, process or filament presets exported from a desktop slicer, then wait while each is checked on every allowed release (the check slices are free). Returns each preset with its preset_id and status. Slice with { "preset_id": "pst_..." }.',
+  description: 'Upload printer, process or filament presets exported from a desktop slicer, then wait while each is validated on every allowed release (the validation slices are free). Returns each preset with its preset_id and status. Slice with { "preset_id": "pst_..." }.',
   inputSchema: {
     file: z.string().describe('Path to the exported file: .json, .zip, .bbscfg, .bbsflmt, .elegoo_printer or .elegoo_filament, or .ini for PrusaSlicer. At most 1 MB'),
     slicer: z.enum(SLICERS).optional().describe('Which slicer it came from. Needed except for .ini'),
@@ -183,14 +183,14 @@ register('list_partner_presets', {
 
 register('get_partner_preset', {
   title: 'Get a partner preset',
-  description: 'One partner preset: its settings, the check result on each release, and the pricing lines that use it.',
+  description: 'One partner preset: its settings, its validation status on each release, and the pricing lines that use it.',
   inputSchema: { id: id('pst') },
   annotations: READ,
 }, ({ id }) => { needKey(); return api(`/v1/presets/${encodeURIComponent(id)}`); });
 
 register('rename_partner_preset', {
   title: 'Rename a partner preset',
-  description: 'Rename a partner preset. It is checked again on every allowed release.',
+  description: 'Rename a partner preset. It is validated again on every allowed release.',
   inputSchema: { id: id('pst'), name: z.string().min(1).max(120) },
   annotations: WRITE,
 }, ({ id, name }) => { needKey(); return api(`/v1/presets/${encodeURIComponent(id)}`, { method: 'PATCH', ...json({ name }) }); });
@@ -293,7 +293,7 @@ register('set_pricing', {
   inputSchema: {
     enabled: z.boolean(),
     currency: z.string().describe('ISO 4217 code, such as "USD"'),
-    minimum: z.string().describe('Smallest total, as a decimal string such as "5.00"; "0" for none'),
+    minimum: z.string().describe('Minimum price, as a decimal string such as "5.00"; "0" for none'),
     lines: z.array(z.object({
       name: z.string(),
       basis: z.enum(['gram', 'hour', 'order', 'percent']),
