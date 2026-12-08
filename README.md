@@ -77,6 +77,7 @@ If the key doesn't come through, put the key itself in `env` and keep the file o
 command = "npx"
 args = ["-y", "@superslice-co/mcp"]
 env_vars = ["SUPERSLICE_API_KEY"]
+tool_timeout_sec = 300 # uploading presets and slicing wait up to a few minutes
 ```
 
 **Any other client.** Run `npx -y @superslice-co/mcp` over stdio with `SUPERSLICE_API_KEY` in its environment.

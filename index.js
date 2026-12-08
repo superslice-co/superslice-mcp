@@ -6,7 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { apiOperation, searchPages } from './lib.js';
 
-const VERSION = '0.1.2';
+const VERSION = '0.1.3';
 const API = (process.env.SUPERSLICE_API_URL ?? 'https://api.superslice.co').replace(/\/$/, '');
 const DOCS = 'https://docs.superslice.co';
 // An unset variable can arrive as an empty string or as the literal "${SUPERSLICE_API_KEY}" from a client's config.
@@ -61,6 +61,15 @@ const presetRef = z.union([z.string(), z.object({ preset_id: z.string() })])
   .describe('A catalogue name from list_catalogue, or { "preset_id": "pst_..." } for a partner preset');
 const sliceDone = (s) => s.status === 'succeeded' || s.status === 'failed';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Partner presets validate after an upload or a rename; wait up to 3 minutes so the next slice can use them.
+async function validated(presets) {
+  const deadline = Date.now() + 3 * 60_000;
+  while (presets.some((p) => p.status === 'validating') && Date.now() < deadline) {
+    await sleep(3000);
+    presets = await Promise.all(presets.map((p) => (p.status === 'validating' ? api(`/v1/presets/${p.id}`) : p)));
+  }
+  return presets;
+}
 const json = (body) => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const id = (prefix) => z.string().describe(`An id such as "${prefix}_..."`);
 
@@ -157,7 +166,7 @@ register('upload_presets', {
   inputSchema: {
     file: z.string().describe('Path to the exported file: .json, .zip, .bbscfg, .bbsflmt, .elegoo_printer or .elegoo_filament, or .ini for PrusaSlicer. At most 1 MB'),
     slicer: z.enum(SLICERS).optional().describe('Which slicer it came from. Needed except for .ini'),
-    wait: z.boolean().default(true).describe('Wait up to 3 minutes for the check to finish'),
+    wait: z.boolean().default(true).describe('Wait up to 3 minutes for validation to finish'),
   },
   annotations: WRITE,
 }, async ({ file, slicer, wait }) => {
@@ -165,13 +174,8 @@ register('upload_presets', {
   const body = new FormData();
   body.append('file', ...(await localFile(file, ['.json', '.zip', '.bbscfg', '.bbsflmt', '.elegoo_printer', '.elegoo_filament', '.ini'])));
   if (slicer) body.append('slicer', slicer);
-  let { data } = await api('/v1/presets', { method: 'POST', body });
-  const deadline = Date.now() + 3 * 60_000;
-  while (wait && data.some((p) => p.status === 'validating') && Date.now() < deadline) {
-    await sleep(3000);
-    data = await Promise.all(data.map((p) => (p.status === 'validating' ? api(`/v1/presets/${p.id}`) : p)));
-  }
-  return { data };
+  const { data } = await api('/v1/presets', { method: 'POST', body });
+  return { data: wait ? await validated(data) : data };
 });
 
 register('list_partner_presets', {
@@ -190,10 +194,18 @@ register('get_partner_preset', {
 
 register('rename_partner_preset', {
   title: 'Rename a partner preset',
-  description: 'Rename a partner preset. It is validated again on every allowed release.',
-  inputSchema: { id: id('pst'), name: z.string().min(1).max(120) },
+  description: 'Rename a partner preset. It is validated again on every allowed release, and this waits for that, like upload_presets.',
+  inputSchema: {
+    id: id('pst'),
+    name: z.string().min(1).max(120),
+    wait: z.boolean().default(true).describe('Wait up to 3 minutes for validation to finish'),
+  },
   annotations: WRITE,
-}, ({ id, name }) => { needKey(); return api(`/v1/presets/${encodeURIComponent(id)}`, { method: 'PATCH', ...json({ name }) }); });
+}, async ({ id, name, wait }) => {
+  needKey();
+  const preset = await api(`/v1/presets/${encodeURIComponent(id)}`, { method: 'PATCH', ...json({ name }) });
+  return wait ? (await validated([preset]))[0] : preset;
+});
 
 register('delete_partner_preset', {
   title: 'Delete a partner preset',
