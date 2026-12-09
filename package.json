@@ -1,6 +1,6 @@
 {
   "name": "@superslice-co/mcp",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "MCP server for building with the Superslice slicing API: search the docs, look up preset names and slice test models from your coding agent.",
   "type": "module",
   "bin": {

@@ -6,7 +6,7 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { z } from 'zod';
 import { apiOperation, searchPages } from './lib.js';
 
-const VERSION = '0.1.4';
+const VERSION = '0.1.5';
 const API = (process.env.SUPERSLICE_API_URL ?? 'https://api.superslice.co').replace(/\/$/, '');
 const DOCS = 'https://docs.superslice.co';
 // An unset variable can arrive as an empty string or as the literal "${SUPERSLICE_API_KEY}" from a client's config.
@@ -56,7 +56,7 @@ const pages = () => (pagesPromise ??= fetch(`${DOCS}/llms.json`, { headers: { 'U
   return r.json();
 }).catch((err) => { pagesPromise = undefined; throw err; }));
 
-const SLICERS = ['bambu-studio', 'creality-print', 'elegoo-slicer', 'prusa-slicer'];
+const SLICERS = ['bambu-studio', 'creality-print', 'elegoo-slicer', 'orca-slicer', 'prusa-slicer'];
 const presetRef = z.union([z.string(), z.object({ preset_id: z.string() })])
   .describe('A catalogue name from list_catalogue, or { "preset_id": "pst_..." } for a partner preset');
 const sliceDone = (s) => s.status === 'succeeded' || s.status === 'failed';
@@ -164,7 +164,7 @@ register('upload_presets', {
   title: 'Upload partner presets',
   description: 'Upload printer, process or filament presets exported from a desktop slicer, then wait while each is validated on every allowed release (the validation slices are free). Returns each preset with its preset_id and status. Slice with { "preset_id": "pst_..." }.',
   inputSchema: {
-    file: z.string().describe('Path to the exported file: .json, .zip, .bbscfg, .bbsflmt, .elegoo_printer or .elegoo_filament, or .ini for PrusaSlicer. At most 1 MB'),
+    file: z.string().describe('Path to the exported file: .json, .zip, .bbscfg, .bbsflmt, .elegoo_printer, .elegoo_filament, .orca_printer or .orca_filament, or .ini for PrusaSlicer. At most 1 MB'),
     slicer: z.enum(SLICERS).optional().describe('Which slicer it came from. Needed except for .ini'),
     wait: z.boolean().default(true).describe('Wait up to 3 minutes for validation to finish'),
   },
@@ -172,7 +172,7 @@ register('upload_presets', {
 }, async ({ file, slicer, wait }) => {
   needKey();
   const body = new FormData();
-  body.append('file', ...(await localFile(file, ['.json', '.zip', '.bbscfg', '.bbsflmt', '.elegoo_printer', '.elegoo_filament', '.ini'])));
+  body.append('file', ...(await localFile(file, ['.json', '.zip', '.bbscfg', '.bbsflmt', '.elegoo_printer', '.elegoo_filament', '.orca_printer', '.orca_filament', '.ini'])));
   if (slicer) body.append('slicer', slicer);
   const { data } = await api('/v1/presets', { method: 'POST', body });
   return { data: wait ? await validated(data) : data };
@@ -230,7 +230,7 @@ register('slice_model', {
     plate_type: z.string().optional().describe('Required when the printer has plate types'),
     engine_release: z.string().optional().describe('Defaults to the newest release the organisation allows'),
     scale: z.number().min(10).max(1000).optional().describe("The model's size in percent; 100 is as uploaded. Not on creality-print"),
-    orient: z.boolean().optional().describe('Let the slicer turn the model to need the fewest supports. bambu-studio and elegoo-slicer only'),
+    orient: z.boolean().optional().describe('Let the slicer turn the model to need the fewest supports. bambu-studio, elegoo-slicer and orca-slicer only'),
     supports: z.object({ enabled: z.boolean().optional(), type: z.string().optional(), build_plate_only: z.boolean().optional() }).optional(),
     overrides: z.record(z.string(), z.string()).optional().describe('Engine setting keys and values, as strings'),
     model_settings: z.enum(['preset', 'model', 'both']).optional().describe('3MF only: whose process settings count'),
